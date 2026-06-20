@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Event-Driven Microservices — Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ground:#05070a; --surface:#0d141c; --surface-2:#121d27;
+    --line:rgba(255,255,255,.07); --line-2:rgba(255,255,255,.04);
+    --text:#e6eef7; --dim:#9fb0c0; --faint:#5d6e7e;
+    --accent:#38bdf8; --accent-rgb:56,189,248; --green:#22c55e; --green-rgb:34,197,94;
+    --amber:#f5b94a; --violet:#a78bfa;
+    --mono:'JetBrains Mono',monospace; --body:'Manrope',sans-serif; --head:'Sora',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:var(--body);color:var(--text);background:var(--ground);
+    -webkit-font-smoothing:antialiased;padding:28px;min-height:100vh;
+    background-image:
+      radial-gradient(820px 420px at 50% -10%, rgba(var(--accent-rgb),.10), transparent 70%),
+      radial-gradient(620px 360px at 95% 110%, rgba(var(--green-rgb),.06), transparent 65%),
+      linear-gradient(rgba(255,255,255,.012) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.012) 1px, transparent 1px);
+    background-size:auto,auto,44px 44px,44px 44px;
+  }
+  .app{max-width:1384px;margin:0 auto}
+
+  .topbar{display:flex;align-items:center;gap:18px;padding:0 4px 22px}
+  .brand{display:flex;align-items:center;gap:13px}
+  .logo{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;
+    background:linear-gradient(140deg,rgba(var(--accent-rgb),.22),rgba(var(--green-rgb),.08));
+    border:1px solid rgba(var(--accent-rgb),.35);box-shadow:0 8px 26px rgba(var(--accent-rgb),.18)}
+  .logo svg{width:22px;height:22px;stroke:var(--accent)}
+  .brand h1{font-family:var(--head);font-size:18px;font-weight:700;letter-spacing:-.01em;line-height:1.1}
+  .brand .sub{font-family:var(--mono);font-size:11px;color:var(--faint);letter-spacing:.04em;margin-top:3px}
+  .env{margin-left:auto;display:flex;gap:8px}
+  .chip{font-family:var(--mono);font-size:11px;color:var(--dim);padding:6px 11px;border:1px solid var(--line);
+    border-radius:8px;background:var(--surface);display:flex;align-items:center;gap:7px;letter-spacing:.02em}
+  .chip .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 9px var(--green)}
+  .chip .dot.amber{background:var(--amber);box-shadow:0 0 9px var(--amber)}
+
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px}
+  .kpi{background:linear-gradient(180deg,var(--surface),rgba(13,20,28,.6));border:1px solid var(--line);
+    border-radius:16px;padding:16px 18px}
+  .kpi .top{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim);font-weight:500}
+  .kpi .top .led{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+  .kpi .val{font-family:var(--head);font-size:30px;font-weight:800;letter-spacing:-.02em;margin-top:10px;line-height:1}
+  .kpi .val small{font-size:14px;color:var(--faint);font-weight:600}
+  .kpi .sub{font-family:var(--mono);font-size:10.5px;color:var(--faint);margin-top:8px;letter-spacing:.02em}
+  .kpi .sub b{color:var(--green);font-weight:600}
+
+  .grid{display:grid;grid-template-columns:1.5fr 1fr;gap:16px}
+  .panel{background:linear-gradient(180deg,var(--surface),rgba(13,20,28,.55));border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  .phead{display:flex;align-items:center;gap:10px;padding:15px 20px;border-bottom:1px solid var(--line-2)}
+  .phead h2{font-family:var(--head);font-size:14px;font-weight:600}
+  .phead .tag{font-family:var(--mono);font-size:10.5px;color:var(--faint);margin-left:auto;letter-spacing:.03em}
+
+  /* hero: event flow */
+  .flow{padding:30px 26px 26px;position:relative}
+  .flowrow{display:flex;align-items:center;justify-content:space-between;gap:8px;position:relative;z-index:2}
+  .node{flex:0 0 auto;width:188px;border-radius:14px;border:1px solid var(--line);
+    background:linear-gradient(180deg,var(--surface-2),rgba(18,29,39,.5));padding:16px 16px 15px;position:relative}
+  .node.svc{border-color:rgba(var(--accent-rgb),.32);box-shadow:0 10px 30px rgba(var(--accent-rgb),.10)}
+  .node .ico{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;margin-bottom:11px;
+    background:rgba(var(--accent-rgb),.12)}
+  .node .ico svg{width:18px;height:18px;stroke:var(--accent)}
+  .node.broker .ico{background:rgba(245,185,74,.12)} .node.broker .ico svg{stroke:var(--amber)}
+  .node h3{font-family:var(--head);font-size:13.5px;font-weight:600;letter-spacing:-.01em}
+  .node .port{font-family:var(--mono);font-size:10.5px;color:var(--faint);margin-top:3px}
+  .node .meta{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+  .node .m{font-family:var(--mono);font-size:10px;color:var(--dim);background:rgba(255,255,255,.04);
+    border:1px solid var(--line-2);border-radius:6px;padding:3px 7px}
+  .node .health{position:absolute;top:14px;right:14px;font-family:var(--mono);font-size:10px;color:var(--green);
+    display:flex;align-items:center;gap:5px}
+  .node .health::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+
+  .conn{flex:1 1 auto;position:relative;height:60px;min-width:60px}
+  .conn svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+  .evt{position:absolute;top:-2px;left:50%;transform:translateX(-50%);font-family:var(--mono);font-size:10px;
+    color:var(--accent);background:rgba(var(--accent-rgb),.1);border:1px solid rgba(var(--accent-rgb),.3);
+    border-radius:20px;padding:4px 10px;white-space:nowrap;font-weight:600;box-shadow:0 6px 18px rgba(var(--accent-rgb),.18)}
+  .evt.green{color:var(--green);background:rgba(var(--green-rgb),.1);border-color:rgba(var(--green-rgb),.32);box-shadow:0 6px 18px rgba(var(--green-rgb),.16)}
+  .corr{text-align:center;font-family:var(--mono);font-size:11px;color:var(--faint);margin-top:24px;letter-spacing:.02em}
+  .corr b{color:var(--dim)}
+  .flow .note{position:absolute;bottom:14px;right:22px;font-family:var(--mono);font-size:10px;color:var(--faint)}
+
+  /* recent orders */
+  table{width:100%;border-collapse:collapse}
+  thead th{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--faint);font-weight:600;
+    text-align:left;padding:10px 18px;background:rgba(255,255,255,.012)}
+  tbody td{padding:11px 18px;border-top:1px solid var(--line-2);font-size:12.5px}
+  tbody tr:hover{background:rgba(var(--accent-rgb),.03)}
+  .cid{font-family:var(--mono);font-size:11px;color:var(--accent)}
+  .email{color:var(--dim)}
+  .amt{font-family:var(--mono);font-weight:600;color:var(--text)}
+  .flag{font-size:10.5px;font-weight:600;padding:3px 9px;border-radius:20px;font-family:var(--mono);display:inline-flex;align-items:center;gap:5px}
+  .flag::before{content:"";width:5px;height:5px;border-radius:50%}
+  .flag.notified{color:var(--green);background:rgba(var(--green-rgb),.1)}.flag.notified::before{background:var(--green)}
+  .flag.pending{color:var(--amber);background:rgba(245,185,74,.1)}.flag.pending::before{background:var(--amber)}
+
+  /* metrics */
+  .metrics .body{padding:18px}
+  .metrics .lead{display:flex;align-items:baseline;gap:9px;margin-bottom:4px}
+  .metrics .big{font-family:var(--head);font-size:30px;font-weight:800;letter-spacing:-.02em}
+  .metrics .unit{font-family:var(--mono);font-size:11px;color:var(--faint)}
+  .metrics .cap{font-size:12px;color:var(--dim);margin-bottom:14px}
+  canvas{width:100%;height:96px;display:block}
+  .legend{display:flex;gap:16px;margin-top:14px;font-family:var(--mono);font-size:10.5px;color:var(--faint)}
+  .legend span{display:flex;align-items:center;gap:6px}
+  .legend i{width:14px;height:3px;border-radius:2px;display:inline-block}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="12" r="3"/>
+          <path d="M8.6 7.5 15 11M8.6 16.5 15 13"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Event-Driven Microservices</h1>
+        <div class="sub">nestjs · rabbitmq · mongodb · prometheus</div>
+      </div>
+    </div>
+    <div class="env">
+      <span class="chip"><span class="dot"></span>rabbitmq :15674</span>
+      <span class="chip"><span class="dot"></span>prometheus :9090</span>
+      <span class="chip"><span class="dot"></span>correlation tracing</span>
+    </div>
+  </header>
+
+  <section class="kpis">
+    <div class="kpi"><div class="top"><span class="led"></span>Order Service · :3001</div><div class="val">UP</div><div class="sub">p95 <b>11ms</b> · 142 req/min</div></div>
+    <div class="kpi"><div class="top"><span class="led"></span>Notification Service · :3002</div><div class="val">UP</div><div class="sub">consumer lag <b>0</b> · 1.3k msgs</div></div>
+    <div class="kpi"><div class="top"><span class="led"></span>Eventos hoje</div><div class="val">3,418</div><div class="sub"><b>order.created</b> · via amqp</div></div>
+    <div class="kpi"><div class="top"><span class="led"></span>Entrega</div><div class="val">100<small>%</small></div><div class="sub">0 dead-letter · at-least-once</div></div>
+  </section>
+
+  <div class="grid">
+
+    <section class="panel">
+      <div class="phead"><h2>Fluxo de eventos</h2><span class="tag">sem chamada HTTP direta entre serviços</span></div>
+      <div class="flow">
+        <div class="flowrow">
+          <div class="node svc">
+            <span class="health">UP</span>
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v4H3zM3 10h18v11H3z"/><path d="M7 14h6"/></svg></div>
+            <h3>Order Service</h3><div class="port">POST /orders · :3001</div>
+            <div class="meta"><span class="m">mongo: orders</span><span class="m">publisher</span></div>
+          </div>
+
+          <div class="conn">
+            <svg viewBox="0 0 200 60" preserveAspectRatio="none">
+              <defs><linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="rgba(56,189,248,0)"/><stop offset=".5" stop-color="rgba(56,189,248,.9)"/><stop offset="1" stop-color="rgba(56,189,248,.2)"/></linearGradient></defs>
+              <line x1="0" y1="42" x2="200" y2="42" stroke="url(#g1)" stroke-width="2" stroke-dasharray="5 6"/>
+              <circle cx="118" cy="42" r="3.5" fill="#38bdf8"/>
+            </svg>
+            <span class="evt">order.created</span>
+          </div>
+
+          <div class="node broker">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></div>
+            <h3>RabbitMQ</h3><div class="port">exchange · topic</div>
+            <div class="meta"><span class="m">queue: notify</span><span class="m">ack</span></div>
+          </div>
+
+          <div class="conn">
+            <svg viewBox="0 0 200 60" preserveAspectRatio="none">
+              <defs><linearGradient id="g2" x1="0" x2="1"><stop offset="0" stop-color="rgba(34,197,94,0)"/><stop offset=".5" stop-color="rgba(34,197,94,.9)"/><stop offset="1" stop-color="rgba(34,197,94,.2)"/></linearGradient></defs>
+              <line x1="0" y1="42" x2="200" y2="42" stroke="url(#g2)" stroke-width="2" stroke-dasharray="5 6"/>
+              <circle cx="92" cy="42" r="3.5" fill="#22c55e"/>
+            </svg>
+            <span class="evt green">consume + ack</span>
+          </div>
+
+          <div class="node svc" style="border-color:rgba(34,197,94,.32)">
+            <span class="health">UP</span>
+            <div class="ico" style="background:rgba(34,197,94,.12)"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="stroke:#22c55e"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg></div>
+            <h3>Notification Service</h3><div class="port">:3002 · consumer</div>
+            <div class="meta"><span class="m">mongo: notifications</span><span class="m">log</span></div>
+          </div>
+        </div>
+        <div class="corr">correlation-id <b>demo-3f7a…c12</b> propagado ponta a ponta · cada serviço com seu próprio MongoDB</div>
+        <span class="note">at-least-once · idempotente</span>
+      </div>
+    </section>
+
+    <section class="panel metrics">
+      <div class="phead"><h2>Throughput</h2><span class="tag">/metrics · prometheus</span></div>
+      <div class="body">
+        <div class="lead"><span class="big">142</span><span class="unit">orders / min</span></div>
+        <div class="cap">publicados vs. notificados · últimos 30 min</div>
+        <canvas id="spark" width="640" height="192"></canvas>
+        <div class="legend">
+          <span><i style="background:#38bdf8"></i>order.created</span>
+          <span><i style="background:#22c55e"></i>notification.sent</span>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <section class="panel" style="margin-top:16px">
+    <div class="phead"><h2>Pedidos recentes</h2><span class="tag">order → notification</span></div>
+    <table>
+      <thead><tr><th>correlation-id</th><th>cliente</th><th>valor</th><th>status</th><th>latência</th><th>quando</th></tr></thead>
+      <tbody>
+        <tr><td class="cid">demo-3f7a…c12</td><td class="email">cliente@example.com</td><td class="amt">R$ 129,90</td><td><span class="flag notified">notified</span></td><td class="email">9ms</td><td class="email">agora</td></tr>
+        <tr><td class="cid">ord-91be…4a0</td><td class="email">maria.silva@gmail.com</td><td class="amt">R$ 349,00</td><td><span class="flag notified">notified</span></td><td class="email">12ms</td><td class="email">há 6s</td></tr>
+        <tr><td class="cid">ord-72cd…8f1</td><td class="email">contato@loja.com.br</td><td class="amt">R$ 89,90</td><td><span class="flag notified">notified</span></td><td class="email">8ms</td><td class="email">há 14s</td></tr>
+        <tr><td class="cid">ord-5a0e…2bd</td><td class="email">joao@empresa.io</td><td class="amt">R$ 1.250,00</td><td><span class="flag pending">publishing</span></td><td class="email">—</td><td class="email">há 21s</td></tr>
+        <tr><td class="cid">ord-1f44…9c7</td><td class="email">ana.costa@hotmail.com</td><td class="amt">R$ 59,90</td><td><span class="flag notified">notified</span></td><td class="email">10ms</td><td class="email">há 33s</td></tr>
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<script>
+  const c = document.getElementById('spark'); const x = c.getContext('2d');
+  const W=c.width, H=c.height, n=46;
+  const seed=[8,9,11,10,13,15,14,17,16,19,22,20,24,23,21,25,28,26,24,27,30,29,27,31,34,32,30,33,36,34,32,35,33,31,34,37,35,33,36,34,32,30,33,31,29,28];
+  function series(arr, off){return arr.map(v=>Math.max(2,v-off));}
+  function draw(data,color,fill){
+    const max=40, pad=10;
+    x.beginPath();
+    data.forEach((v,i)=>{const px=(i/(n-1))*W; const py=H-pad-(v/max)*(H-pad*2); i?x.lineTo(px,py):x.moveTo(px,py);});
+    const grad=x.createLinearGradient(0,0,0,H);
+    grad.addColorStop(0,fill); grad.addColorStop(1,'rgba(0,0,0,0)');
+    x.lineTo(W,H); x.lineTo(0,H); x.closePath(); x.fillStyle=grad; x.fill();
+    x.beginPath();
+    data.forEach((v,i)=>{const px=(i/(n-1))*W; const py=H-pad-(v/max)*(H-pad*2); i?x.lineTo(px,py):x.moveTo(px,py);});
+    x.strokeStyle=color; x.lineWidth=2.5; x.lineJoin='round'; x.stroke();
+  }
+  draw(series(seed,0),'#38bdf8','rgba(56,189,248,.16)');
+  draw(series(seed,4),'#22c55e','rgba(34,197,94,.12)');
+</script>
+</body>
+</html>
